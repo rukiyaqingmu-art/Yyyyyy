@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GOD FIELD STYLE - オンライン対応カードバトル（最大8人）</title>
+<style>
+  :root {
+    --bg: #141722;
+    --panel: #1f2436;
+    --panel-light: #2b324b;
+    --accent: #f1c40f;
+    --primary: #3498db;
+    --danger: #e74c3c;
+    --success: #2ecc71;
+    --purple: #9b59b6;
+    --text: #f5f6fa;
+    --muted: #9aa4bf;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+  header {
+    background: #0e1018;
+    padding: 10px 16px;
+    border-bottom: 2px solid var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { font-size: 1.1rem; color: var(--accent); letter-spacing: 0.05em; }
+  .badge { background: var(--panel-light); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; color: var(--accent); }
+  main { flex: 1; padding: 12px; max-width: 1100px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .card-box { background: var(--panel); border-radius: 12px; padding: 14px; border: 1px solid #323a56; }
+  h2 { font-size: 1rem; margin-bottom: 10px; color: var(--accent); border-left: 4px solid var(--accent); padding-left: 8px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #3d4666;
+    background: #121520; color: var(--text); font-size: 0.95rem;
+  }
+  button {
+    padding: 10px 16px; border: none; border-radius: 8px; font-weight: bold;
+    cursor: pointer; font-size: 0.9rem; transition: transform 0.1s, opacity 0.15s;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-accent { background: var(--accent); color: #111; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-success { background: var(--success); color: #111; }
+  .btn-purple { background: var(--purple); color: #fff; }
+  .btn-ghost { background: var(--panel-light); color: var(--text); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Players Grid (up to 8) */
+  .players-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+  .player-card {
+    background: var(--panel-light); border-radius: 10px; padding: 10px;
+    border: 2px solid transparent; position: relative; transition: 0.2s;
+  }
+  .player-card.active-turn { border-color: var(--accent); box-shadow: 0 0 10px rgba(241,196,15,0.3); }
+  .player-card.target-selected { border-color: var(--danger); background: #3b2430; }
+  .player-card.dead { opacity: 0.45; filter: grayscale(0.8); }
+  .player-name { font-weight: bold; font-size: 0.95rem; display: flex; justify-content: space-between; }
+  .stats { display: flex; gap: 8px; font-size: 0.82rem; margin-top: 6px; }
+  .stat-hp { color: #ff7675; font-weight: bold; }
+  .stat-mp { color: #74b9ff; font-weight: bold; }
+  .stat-gold { color: #ffeaa7; font-weight: bold; }
+  .status-tags { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag { font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; background: #141722; }
+
+  /* Hand Cards */
+  .hand-area { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; }
+  .game-card {
+    min-width: 118px; max-width: 118px; background: #161a28; border: 2px solid #3c4668;
+    border-radius: 10px; padding: 8px; cursor: pointer; user-select: none;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 145px;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .game-card.selected { transform: translateY(-8px); border-color: var(--accent); background: #262c44; }
+  .card-type { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; display: inline-block; width: fit-content; font-weight: bold; }
+  .type-weapon { background: #c0392b; color: #fff; }
+  .type-armor { background: #2980b9; color: #fff; }
+  .type-miracle { background: #8e44ad; color: #fff; }
+  .type-item { background: #27ae60; color: #fff; }
+  .card-title { font-weight: bold; font-size: 0.88rem; margin: 6px 0 4px; }
+  .card-val { font-size: 0.85rem; color: var(--accent); font-weight: bold; }
+  .card-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.3; }
+
+  /* Battle & Chat Split */
+  .bottom-split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .bottom-split { grid-template-columns: 1fr; } }
+  .log-box {
+    height: 180px; overflow-y: auto; background: #10131c; border-radius: 8px;
+    padding: 8px; font-size: 0.83rem; line-height: 1.45; border: 1px solid #2c334d;
+  }
+  .log-entry { margin-bottom: 4px; border-bottom: 1px dashed #22283d; padding-bottom: 3px; }
+  .log-sys { color: var(--accent); }
+  .log-dmg { color: #ff7675; }
+  .log-heal { color: #55efc4; }
+  .log-chat { color: #dfe6e9; }
+
+  .hidden { display: none !important; }
+  .webrtc-box { background: #121520; padding: 10px; border-radius: 8px; margin-top: 8px; border: 1px solid #323a56; }
+  .small-note { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚔️ GOD FIELD STYLE BATTLE</h1>
+  <span class="badge" id="roomBadge">ロビー待機中</span>
+</header>
+
+<main>
+  <!-- LOBBY VIEW -->
+  <section id="lobbyView" class="card-box">
+    <h2>ルーム作成・参加（最大8人）</h2>
+    <div class="form-grid">
+      <div>
+        <label>プレイヤー名</label>
+        <input type="text" id="playerNameInput" placeholder="例: ゆうしゃ" maxlength="12">
+      </div>
+      <div>
+        <label>ルームパスワード（合言葉）</label>
+        <input type="text" id="roomPassInput" placeholder="例: 1234" maxlength="16">
+      </div>
+      <div>
+        <label>CPU人数（テスト・人数補充用）</label>
+        <select id="cpuCountSelect">
+          <option value="0">0人（対人のみ）</option>
+          <option value="1" selected>1人（2人対戦）</option>
+          <option value="3">3人（4人対戦）</option>
+          <option value="5">5人（6人対戦）</option>
+          <option value="7">7人（最大8人対戦）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn-accent" onclick="createRoomAsHost()">ホストとして部屋を作成</button>
+      <button class="btn-primary" onclick="showGuestJoin()">ゲストとして参加（招待コード入力）</button>
+    </div>
+
+    <!-- Host Waiting Area -->
+    <div id="hostLobbyPanel" class="webrtc-box hidden">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <strong>参加者リスト（最大8人）: <span id="lobbyCount">1</span>/8人</strong>
+        <button class="btn-success" onclick="startGameFromHost()">バトル開始！</button>
+      </div>
+      <div id="lobbyPlayerList" class="row" style="margin-bottom: 10px;"></div>
+
+      <details>
+        <summary style="cursor:pointer; color: var(--primary); font-size:0.88rem;">📱 別端末の友達を招待する（WebRTC直接接続）</summary>
+        <div style="margin-top:8px;">
+          <button class="btn-ghost" onclick="generateWebRTCOffer()">招待コードを発行</button>
+          <textarea id="hostOfferText" rows="2" placeholder="ここに招待コードが出ます。コピーして友達に送ってください" readonly style="margin-top:6px;"></textarea>
+          <label style="margin-top:6px;">友達から返ってきた参加コードを貼り付け:</label>
+          <div class="row">
+            <input type="text" id="hostAnswerInput" placeholder="友達の参加コードを貼り付け">
+            <button class="btn-primary" onclick="acceptWebRTCAnswer()">接続確定</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- Guest Join Area -->
+    <div id="guestLobbyPanel" class="webrtc-box hidden">
+      <label>ホストから受け取った招待コードを貼り付け:</label>
+      <textarea id="guestOfferInput" rows="2" placeholder="招待コードを貼り付け"></textarea>
+      <div class="row" style="margin-top:6px;">
+        <button class="btn-primary" onclick="createWebRTCAnswer()">参加コードを作成</button>
+      </div>
+      <label style="margin-top:8px;">作成された参加コードをコピーしてホストに送る:</label>
+      <textarea id="guestAnswerText" rows="2" readonly placeholder="ここに参加コードが出ます"></textarea>
+      <p class="small-note" id="guestStatusNote">ホストが接続確定すると自動でゲーム画面へ移動します。</p>
+    </div>
+  </section>
+
+  <!-- GAME VIEW -->
+  <section id="gameView" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+    <!-- Players Status -->
+    <div class="card-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h2 style="margin:0;">プレイヤー状況（攻撃時は対象をタップ）</h2>
+        <span id="phaseBanner" class="badge">ターン準備中</span>
+      </div>
+      <div id="playersGrid" class="players-grid"></div>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="card-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h2 style="margin:0;">あなたの手札（<span id="myHandCount">0</span>枚）</h2>
+        <div id="actionControls" class="row"></div>
+      </div>
+      <div id="handArea" class="hand-area"></div>
+    </div>
+
+    <!-- Logs & Chat -->
+    <div class="bottom-split">
+      <div class="card-box">
+        <h2>バトルログ</h2>
+        <div id="battleLog" class="log-box"></div>
+      </div>
+      <div class="card-box">
+        <h2>チャット</h2>
+        <div id="chatLog" class="log-box" style="height:132px; margin-bottom:8px;"></div>
+        <div class="row" style="margin-bottom:6px;">
+          <button class="btn-ghost" style="padding:4px 8px; font-size:0.78rem;" onclick="sendQuickChat('よろしく！')">よろしく！</button>
+          <button class="btn-ghost" style="padding:4px 8px; font-size:0.78rem;" onclick="sendQuickChat('やられた〜！')">やられた〜！</button>
+          <button class="btn-ghost" style="padding:4px 8px; font-size:0.78rem;" onclick="sendQuickChat('ナイス！')">ナイス！</button>
+          <button class="btn-ghost" style="padding:4px 8px; font-size:0.78rem;" onclick="sendQuickChat('もう一回！')">もう一回！</button>
+        </div>
+        <div class="row">
+          <input type="text" id="chatInput" placeholder="メッセージを入力..." onkeydown="if(event.key==='Enter') sendChat()">
+          <button class="btn-primary" onclick="sendChat()">送信</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// --- Card Database ---
+const CARD_POOL = [
+  { name: "鉄の剣", type: "weapon", val: 6, cost: 0, desc: "物理攻撃 6ダメージ" },
+  { name: "炎の斧", type: "weapon", val: 9, cost: 0, desc: "強力な物理攻撃 9ダメージ" },
+  { name: "はやぶさの弓", type: "weapon", val: 5, cost: 0, desc: "物理攻撃 5ダメージ" },
+  { name: "聖なる槍", type: "weapon", val: 8, cost: 0, desc: "物理攻撃 8ダメージ" },
+  { name: "木の盾", type: "armor", val: 4, cost: 0, desc: "物理ダメージを4軽減" },
+  { name: "鉄の鎧", type: "armor", val: 7, cost: 0, desc: "物理ダメージを7軽減" },
+  { name: "騎士の兜", type: "armor", val: 5, cost: 0, desc: "物理ダメージを5軽減" },
+  { name: "イージスの盾", type: "armor", val: 10, cost: 0, desc: "物理ダメージを10軽減" },
+  { name: "ファイアボール", type: "miracle", val: 8, cost: 3, effect: "dmg", desc: "MP3消費: 防具貫通 8ダメージ" },
+  { name: "サンダーボルト", type: "miracle", val: 12, cost: 5, effect: "dmg", desc: "MP5消費: 防具貫通 12ダメージ" },
+  { name: "ヒール", type: "miracle", val: 10, cost: 3, effect: "heal", desc: "MP3消費: 自分のHPを10回復" },
+  { name: "ドレイン", type: "miracle", val: 6, cost: 4, effect: "drain", desc: "MP4消費: 相手HP6吸収" },
+  { name: "やくそう", type: "item", val: 7, cost: 0, effect: "heal", desc: "自分のHPを7回復" },
+  { name: "エーテル", type: "item", val: 5, cost: 0, effect: "mp", desc: "自分のMPを5回復" },
+  { name: "錬金コイン", type: "item", val: 10, cost: 0, effect: "gold", desc: "所持金+10G（MP+2）" }
+];
+
+let uidCounter = 1;
+function drawRandomCard() {
+  const base = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+  return { ...base, uid: "c_" + (uidCounter++) };
+}
+
+// --- Network & Game State ---
+let isHost = false;
+let myId = "p_" + Math.random().toString(36).slice(2, 8);
+let myName = "プレイヤー";
+let roomPassword = "";
+let peers = []; // { id, pc, dc, name }
+let guestPc = null;
+let guestDc = null;
+
+let gameState = {
+  started: false,
+  players: [], // { id, name, hp, maxHp, mp, gold, isCpu, alive, handCount }
+  hands: {},   // playerId -> [card]
+  turnIndex: 0,
+  phase: "attack", // "attack" | "defense" | "gameover"
+  pendingAttack: null // { attackerId, targetId, card, damage }
+};
+
+let selectedCardIndices = [];
+let selectedTargetId = null;
+
+// --- Lobby Functions ---
+function getPlayerName() {
+  const v = document.getElementById("playerNameInput").value.trim();
+  return v || ("プレイヤー" + Math.floor(Math.random() * 90 + 10));
+}
+
+function createRoomAsHost() {
+  isHost = true;
+  myName = getPlayerName();
+  roomPassword = document.getElementById("roomPassInput").value.trim();
+  document.getElementById("roomBadge").innerText = "ホスト: " + myName + (roomPassword ? " (鍵あり)" : "");
+  document.getElementById("hostLobbyPanel").classList.remove("hidden");
+  document.getElementById("guestLobbyPanel").classList.add("hidden");
+
+  gameState.players = [{
+    id: myId, name: myName, hp: 40, maxHp: 40, mp: 10, gold: 20, isCpu: false, alive: true
+  }];
+  updateLobbyUI();
+}
+
+function showGuestJoin() {
+  isHost = false;
+  myName = getPlayerName();
+  roomPassword = document.getElementById("roomPassInput").value.trim();
+  document.getElementById("guestLobbyPanel").classList.remove("hidden");
+  document.getElementById("hostLobbyPanel").classList.add("hidden");
+}
+
+function updateLobbyUI() {
+  const list = document.getElementById("lobbyPlayerList");
+  list.innerHTML = "";
+  gameState.players.forEach(p => {
+    const span = document.createElement("span");
+    span.className = "badge";
+    span.innerText = p.name + (p.id === myId ? " (自分)" : "");
+    list.appendChild(span);
+  });
+  document.getElementById("lobbyCount").innerText = gameState.players.length;
+}
+
+// --- Built-in WebRTC Manual Signaling (Zero external servers needed) ---
+async function generateWebRTCOffer() {
+  if (gameState.players.length >= 8) return alert("最大8人までです");
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+  const dc = pc.createDataChannel("game");
+  const peerObj = { id: "remote_" + Date.now(), pc, dc, name: "ゲスト" };
+  setupHostDataChannel(peerObj);
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitIceComplete(pc);
+  document.getElementById("hostOfferText").value = JSON.stringify(pc.localDescription);
+  window._pendingPeer = peerObj;
+}
+
+async function acceptWebRTCAnswer() {
+  if (!window._pendingPeer) return alert("先に招待コードを発行してください");
+  try {
+    const ans = JSON.parse(document.getElementById("hostAnswerInput").value.trim());
+    await window._pendingPeer.pc.setRemoteDescription(ans);
+    peers.push(window._pendingPeer);
+    window._pendingPeer = null;
+    document.getElementById("hostAnswerInput").value = "";
+    document.getElementById("hostOfferText").value = "";
+  } catch (e) {
+    alert("参加コードの形式が正しくありません");
+  }
+}
+
+async function createWebRTCAnswer() {
+  try {
+    const offer = JSON.parse(document.getElementById("guestOfferInput").value.trim());
+    guestPc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    guestPc.ondatachannel = (ev) => {
+      guestDc = ev.channel;
+      guestDc.onopen = () => {
+        guestDc.send(JSON.stringify({ type: "join", id: myId, name: myName, password: roomPassword }));
+        document.getElementById("guestStatusNote").innerText = "ホストに接続しました！ゲーム開始を待っています...";
+      };
+      guestDc.onmessage = (e) => handleGuestMessage(JSON.parse(e.data));
+    };
+    await guestPc.setRemoteDescription(offer);
+    const ans = await guestPc.createAnswer();
+    await guestPc.setLocalDescription(ans);
+    await waitIceComplete(guestPc);
+    document.getElementById("guestAnswerText").value = JSON.stringify(guestPc.localDescription);
+  } catch (e) {
+    alert("招待コードの形式が正しくありません");
+  }
+}
+
+function waitIceComplete(pc) {
+  return new Promise(resolve => {
+    if (pc.iceGatheringState === "complete") return resolve();
+    const check = () => {
+      if (pc.iceGatheringState === "complete") {
+        pc.removeEventListener("icegatheringstatechange", check);
+        resolve();
+      }
+    };
+    pc.addEventListener("icegatheringstatechange", check);
+    setTimeout(resolve, 2000);
+  });
+}
+
+function setupHostDataChannel(peerObj) {
+  peerObj.dc.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "join") {
+      if (roomPassword && msg.password !== roomPassword) {
+        peerObj.dc.send(JSON.stringify({ type: "error", message: "パスワードが違います" }));
+        return;
+      }
+      if (gameState.players.length >= 8) {
+        peerObj.dc.send(JSON.stringify({ type: "error", message: "満員（8人）です" }));
+        return;
+      }
+      peerObj.id = msg.id;
+      peerObj.name = msg.name;
+      gameState.players.push({
+        id: msg.id, name: msg.name, hp: 40, maxHp: 40, mp: 10, gold: 20, isCpu: false, alive: true
+      });
+      updateLobbyUI();
+      broadcastState();
+    } else if (msg.type === "action") {
+      processPlayerAction(msg.playerId, msg.action);
+    } else if (msg.type === "chat") {
+      broadcastChat(msg.sender, msg.text);
+    }
+  };
+}
+
+function handleGuestMessage(msg) {
+  if (msg.type === "error") {
+    alert(msg.message);
+  } else if (msg.type === "state") {
+    gameState = msg.state;
+    if (gameState.started) {
+      enterGameScreen();
+      renderGame();
+    }
+  } else if (msg.type === "log") {
+    appendLog(msg.text, msg.cls);
+  } else if (msg.type === "chat") {
+    appendChat(msg.sender, msg.text);
+  }
+}
+
+function broadcastState() {
+  if (!isHost) return;
+  const payload = JSON.stringify({ type: "state", state: gameState });
+  peers.forEach(p => { if (p.dc && p.dc.readyState === "open") p.dc.send(payload); });
+  if (gameState.started) renderGame();
+}
+
+function broadcastLog(text, cls = "log-sys") {
+  appendLog(text, cls);
+  if (isHost) {
+    const payload = JSON.stringify({ type: "log", text, cls });
+    peers.forEach(p => { if (p.dc && p.dc.readyState === "open") p.dc.send(payload); });
+  }
+}
+
+function broadcastChat(sender, text) {
+  appendChat(sender, text);
+  if (isHost) {
+    const payload = JSON.stringify({ type: "chat", sender, text });
+    peers.forEach(p => { if (p.dc && p.dc.readyState === "open") p.dc.send(payload); });
+  }
+}
+
+// --- Start Game ---
+function startGameFromHost() {
+  const cpuCount = parseInt(document.getElementById("cpuCountSelect").value, 10);
+  for (let i = 0; i < cpuCount && gameState.players.length < 8; i++) {
+    gameState.players.push({
+      id: "cpu_" + (i + 1),
+      name: "CPU-" + (i + 1),
+      hp: 40, maxHp: 40, mp: 10, gold: 20, isCpu: true, alive: true
+    });
+  }
+  if (gameState.players.length < 2) {
+    alert("対戦には2人以上必要です（CPUを追加するか友達を招待してください）");
+    return;
+  }
+
+  gameState.hands = {};
+  gameState.players.forEach(p => {
+    gameState.hands[p.id] = Array.from({ length: 7 }, () => drawRandomCard());
+  });
+  gameState.started = true;
+  gameState.turnIndex = 0;
+  gameState.phase = "attack";
+  gameState.pendingAttack = null;
+
+  enterGameScreen();
+  broadcastState();
+  broadcastLog(`バトル開始！参加人数: ${gameState.players.length}人`, "log-sys");
+  checkCpuTurn();
+}
+
+function enterGameScreen() {
+  document.getElementById("lobbyView").classList.add("hidden");
+  document.getElementById("gameView").classList.remove("hidden");
+  document.getElementById("roomBadge").innerText = `対戦中 (${gameState.players.length}人)`;
+}
+
+// --- Rendering ---
+function renderGame() {
+  const currentActorId = getCurrentActorId();
+  const phaseBanner = document.getElementById("phaseBanner");
+
+  if (gameState.phase === "gameover") {
+    const winner = gameState.players.find(p => p.alive);
+    phaseBanner.innerText = winner ? `🏆 勝者: ${winner.name}` : "引き分け";
+  } else if (gameState.phase === "defense") {
+    const defP = getPlayer(gameState.pendingAttack.targetId);
+    phaseBanner.innerText = `🛡️ ${defP.name} の防御フェーズ`;
+  } else {
+    const atkP = gameState.players[gameState.turnIndex];
+    phaseBanner.innerText = `⚔️ ${atkP.name} のターン`;
+  }
+
+  // Players Grid
+  const grid = document.getElementById("playersGrid");
+  grid.innerHTML = "";
+  gameState.players.forEach(p => {
+    const div = document.createElement("div");
+    div.className = "player-card";
+    if (!p.alive) div.classList.add("dead");
+    if (p.id === currentActorId && gameState.phase !== "gameover") div.classList.add("active-turn");
+    if (p.id === selectedTargetId) div.classList.add("target-selected");
+
+    const handLen = (gameState.hands[p.id] || []).length;
+    div.innerHTML = `
+      <div class="player-name">
+        <span>${p.name} ${p.id === myId ? "(あなた)" : ""}</span>
+        <span>🃏${handLen}</span>
+      </div>
+      <div class="stats">
+        <span class="stat-hp">HP: ${p.hp}/${p.maxHp}</span>
+        <span class="stat-mp">MP: ${p.mp}</span>
+        <span class="stat-gold">💰${p.gold}G</span>
+      </div>
+    `;
+    div.onclick = () => {
+      if (!p.alive || p.id === myId) return;
+      selectedTargetId = p.id;
+      renderGame();
+    };
+    grid.appendChild(div);
+  });
+
+  // Auto-select first alive opponent if none selected
+  if (!selectedTargetId || !getPlayer(selectedTargetId)?.alive || selectedTargetId === myId) {
+    const opp = gameState.players.find(p => p.alive && p.id !== myId);
+    selectedTargetId = opp ? opp.id : null;
+  }
+
+  // My Hand
+  const myHand = gameState.hands[myId] || [];
+  document.getElementById("myHandCount").innerText = myHand.length;
+  const handArea = document.getElementById("handArea");
+  handArea.innerHTML = "";
+
+  myHand.forEach((card, idx) => {
+    const cDiv = document.createElement("div");
+    cDiv.className = "game-card" + (selectedCardIndices.includes(idx) ? " selected" : "");
+    const typeLabel = { weapon: "武器", armor: "防具", miracle: "奇跡", item: "雑貨" }[card.type];
+    cDiv.innerHTML = `
+      <div>
+        <span class="card-type type-${card.type}">${typeLabel}</span>
+        <div class="card-title">${card.name}</div>
+        <div class="card-val">${card.type === "armor" ? "防御 " + card.val : "威力/効果 " + card.val}</div>
+      </div>
+      <div class="card-desc">${card.desc}</div>
+    `;
+    cDiv.onclick = () => toggleCardSelect(idx);
+    handArea.appendChild(cDiv);
+  });
+
+  // Action Controls
+  const controls = document.getElementById("actionControls");
+  controls.innerHTML = "";
+
+  if (gameState.phase === "gameover") {
+    if (isHost) {
+      const btn = document.createElement("button");
+      btn.className = "btn-accent";
+      btn.innerText = "もう一度遊ぶ";
+      btn.onclick = () => { selectedCardIndices = []; startGameFromHost(); };
+      controls.appendChild(btn);
+    }
+    return;
+  }
+
+  if (gameState.phase === "defense" && gameState.pendingAttack.targetId === myId) {
+    renderControlsForDefense(controls);
+  } else if (gameState.phase === "attack" && gameState.players[gameState.turnIndex].id === myId) {
+    renderControlsForAttack(controls);
+  } else {
+    const span = document.createElement("span");
+    span.style.color = "var(--muted)";
+    span.style.fontSize = "0.85rem";
+    span.innerText = "相手の行動を待っています...";
+    controls.appendChild(span);
+  }
+}
+
+function toggleCardSelect(idx) {
+  const myHand = gameState.hands[myId] || [];
+  const card = myHand[idx];
+  if (!card) return;
+
+  if (gameState.phase === "defense") {
+    if (card.type !== "armor") return;
+    if (selectedCardIndices.includes(idx)) {
+      selectedCardIndices = selectedCardIndices.filter(i => i !== idx);
+    } else {
+      selectedCardIndices.push(idx);
+    }
+  } else if (gameState.phase === "attack") {
+    if (selectedCardIndices.includes(idx)) {
+      selectedCardIndices = [];
+    } else {
+      selectedCardIndices = [idx];
+    }
+  }
+  renderGame();
+}
+
+function renderControlsForAttack(container) {
+  const myHand = gameState.hands[myId] || [];
+  const selCard = selectedCardIndices.length > 0 ? myHand[selectedCardIndices[0]] : null;
+
+  if (selCard && selCard.type !== "armor") {
+    const btn = document.createElement("button");
+    btn.className = "btn-danger";
+    const targetName = getPlayer(selectedTargetId)?.name || "相手";
+    btn.innerText = selCard.type === "weapon" || (selCard.type === "miracle" && (selCard.effect === "dmg" || selCard.effect === "drain"))
+      ? `${targetName} に「${selCard.name}」を使う`
+      : `「${selCard.name}」を使う`;
+    btn.onclick = () => {
+      const uid = selCard.uid;
+      selectedCardIndices = [];
+      sendAction({ kind: "useCard", uid, targetId: selectedTargetId });
+    };
+    container.appendChild(btn);
+  }
+
+  const passBtn = document.createElement("button");
+  passBtn.className = "btn-ghost";
+  passBtn.innerText = "カードを1枚引いてターン終了";
+  passBtn.onclick = () => {
+    selectedCardIndices = [];
+    sendAction({ kind: "pass" });
+  };
+  container.appendChild(passBtn);
+}
+
+function renderControlsForDefense(container) {
+  const myHand = gameState.hands[myId] || [];
+  const selectedCards = selectedCardIndices.map(i => myHand[i]).filter(Boolean);
+  const totalDef = selectedCards.reduce((s, c) => s + c.val, 0);
+  const uids = selectedCards.map(c => c.uid);
+  const btn = document.createElement("button");
+  btn.style.background = "#3498db";
+  btn.style.color = "#fff";
+  btn.innerText = totalDef > 0 ? `防具を使う (防御力: ${totalDef})` : "防御せずに受ける";
+  btn.onclick = () => {
+    selectedCardIndices = [];
+    sendAction({ kind: "defend", uids });
+  };
+  container.appendChild(btn);
+}
+
+// --- Action Dispatch & Game Logic ---
+function sendAction(action) {
+  if (isHost) {
+    processPlayerAction(myId, action);
+  } else if (guestDc && guestDc.readyState === "open") {
+    guestDc.send(JSON.stringify({ type: "action", playerId: myId, action }));
+  }
+}
+
+function getPlayer(id) {
+  return gameState.players.find(p => p.id === id);
+}
+
+function getCurrentActorId() {
+  if (gameState.phase === "defense" && gameState.pendingAttack) return gameState.pendingAttack.targetId;
+  return gameState.players[gameState.turnIndex]?.id;
+}
+
+function refillHand(playerId) {
+  const hand = gameState.hands[playerId];
+  while (hand.length < 7) hand.push(drawRandomCard());
+}
+
+function processPlayerAction(playerId, action) {
+  if (!isHost || gameState.phase === "gameover") return;
+  const actor = getPlayer(playerId);
+  if (!actor || !actor.alive) return;
+
+  if (gameState.phase === "attack" && gameState.players[gameState.turnIndex].id === playerId) {
+    if (action.kind === "pass") {
+      if (gameState.hands[playerId].length < 9) {
+        gameState.hands[playerId].push(drawRandomCard());
+      }
+      broadcastLog(`${actor.name} はパスしてカードを1枚引いた。`, "log-sys");
+      advanceTurn();
+      return;
+    }
+
+    if (action.kind === "useCard") {
+      const hand = gameState.hands[playerId];
+      const idx = hand.findIndex(c => c.uid === action.uid);
+      if (idx === -1) return;
+      const card = hand[idx];
+
+      if (card.cost > actor.mp) {
+        broadcastLog(`${actor.name} はMPが足りない！`, "log-sys");
+        return;
+      }
+
+      actor.mp -= card.cost;
+      hand.splice(idx, 1);
+      refillHand(playerId);
+
+      const target = getPlayer(action.targetId) || gameState.players.find(p => p.alive && p.id !== playerId);
+
+      if (card.type === "weapon") {
+        gameState.phase = "defense";
+        gameState.pendingAttack = { attackerId: playerId, targetId: target.id, card, damage: card.val };
+        broadcastLog(`⚔️ ${actor.name} が ${target.name} に「${card.name}」(威力${card.val})で攻撃！`, "log-dmg");
+        broadcastState();
+        checkCpuTurn();
+        return;
+      }
+
+      if (card.type === "miracle") {
+        if (card.effect === "dmg") {
+          target.hp = Math.max(0, target.hp - card.val);
+          broadcastLog(`✨ ${actor.name} の奇跡「${card.name}」！ ${target.name} に ${card.val} の貫通ダメージ！`, "log-dmg");
+          checkDeath(target);
+        } else if (card.effect === "heal") {
+          actor.hp = Math.min(actor.maxHp, actor.hp + card.val);
+          broadcastLog(`💚 ${actor.name} は「${card.name}」でHPを ${card.val} 回復した！`, "log-heal");
+        } else if (card.effect === "drain") {
+          const dmg = Math.min(target.hp, card.val);
+          target.hp -= dmg;
+          actor.hp = Math.min(actor.maxHp, actor.hp + dmg);
+          broadcastLog(`🔮 ${actor.name} が ${target.name} からHPを ${dmg} 吸収した！`, "log-dmg");
+          checkDeath(target);
+        }
+        advanceTurn();
+        return;
+      }
+
+      if (card.type === "item") {
+        if (card.effect === "heal") {
+          actor.hp = Math.min(actor.maxHp, actor.hp + card.val);
+          broadcastLog(`🌿 ${actor.name} は「${card.name}」でHPを ${card.val} 回復！`, "log-heal");
+        } else if (card.effect === "mp") {
+          actor.mp += card.val;
+          broadcastLog(`💧 ${actor.name} は「${card.name}」でMPを ${card.val} 回復！`, "log-heal");
+        } else if (card.effect === "gold") {
+          actor.gold += card.val;
+          actor.mp += 2;
+          broadcastLog(`💰 ${actor.name} は「${card.name}」で10GとMP2を獲得！`, "log-sys");
+        }
+        advanceTurn();
+        return;
+      }
+    }
+  }
+
+  if (gameState.phase === "defense" && gameState.pendingAttack?.targetId === playerId && action.kind === "defend") {
+    const hand = gameState.hands[playerId];
+    let totalDef = 0;
+    const usedNames = [];
+
+    (action.uids || []).forEach(uid => {
+      const idx = hand.findIndex(c => c.uid === uid && c.type === "armor");
+      if (idx !== -1) {
+        totalDef += hand[idx].val;
+        usedNames.push(hand[idx].name);
+        hand.splice(idx, 1);
+      }
+    });
+    refillHand(playerId);
+
+    const atk = gameState.pendingAttack;
+    const finalDmg = Math.max(0, atk.damage - totalDef);
+    actor.hp = Math.max(0, actor.hp - finalDmg);
+
+    if (usedNames.length > 0) {
+      broadcastLog(`🛡️ ${actor.name} は「${usedNames.join("・")}」(防御${totalDef})で防ぎ、${finalDmg} ダメージを受けた！`, "log-dmg");
+    } else {
+      broadcastLog(`💥 ${actor.name} は防御せず ${finalDmg} ダメージを受けた！`, "log-dmg");
+    }
+
+    checkDeath(actor);
+    gameState.pendingAttack = null;
+    gameState.phase = "attack";
+    advanceTurn();
+  }
+}
+
+function checkDeath(player) {
+  if (player.hp <= 0 && player.alive) {
+    player.alive = false;
+    broadcastLog(`💀 ${player.name} は力尽きた！`, "log-dmg");
+  }
+}
+
+function advanceTurn() {
+  const alivePlayers = gameState.players.filter(p => p.alive);
+  if (alivePlayers.length <= 1) {
+    gameState.phase = "gameover";
+    const winner = alivePlayers[0];
+    broadcastLog(winner ? `🎉 決着！勝者は ${winner.name} です！` : "引き分け！", "log-sys");
+    broadcastState();
+    return;
+  }
+
+  do {
+    gameState.turnIndex = (gameState.turnIndex + 1) % gameState.players.length;
+  } while (!gameState.players[gameState.turnIndex].alive);
+
+  broadcastState();
+  checkCpuTurn();
+}
+
+// --- CPU AI ---
+function checkCpuTurn() {
+  if (!isHost || gameState.phase === "gameover") return;
+  const actorId = getCurrentActorId();
+  const actor = getPlayer(actorId);
+  if (!actor || !actor.isCpu) return;
+
+  setTimeout(() => {
+    if (gameState.phase === "gameover") return;
+    const hand = gameState.hands[actorId] || [];
+
+    if (gameState.phase === "defense") {
+      const armors = hand.filter(c => c.type === "armor");
+      const useUids = armors.length > 0 ? [armors[0].uid] : [];
+      processPlayerAction(actorId, { kind: "defend", uids: useUids });
+    } else if (gameState.phase === "attack") {
+      const usable = hand.filter(c => c.type !== "armor" && c.cost <= actor.mp);
+      if (usable.length > 0) {
+        const pick = usable[Math.floor(Math.random() * usable.length)];
+        const targets = gameState.players.filter(p => p.alive && p.id !== actorId);
+        const target = targets[Math.floor(Math.random() * targets.length)];
+        processPlayerAction(actorId, { kind: "useCard", uid: pick.uid, targetId: target?.id });
+      } else {
+        processPlayerAction(actorId, { kind: "pass" });
+      }
+    }
+  }, 900);
+}
+
+// --- Logs & Chat ---
+function appendLog(text, cls = "log-sys") {
+  const box = document.getElementById("battleLog");
+  const div = document.createElement("div");
+  div.className = "log-entry " + cls;
+  div.innerText = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendChat(sender, text) {
+  const box = document.getElementById("chatLog");
+  const div = document.createElement("div");
+  div.className = "log-entry log-chat";
+  div.innerHTML = `<strong style="color:var(--accent);">${escapeHtml(sender)}:</strong> ${escapeHtml(text)}`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendChat() {
+  const input = document.getElementById("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  if (isHost) {
+    broadcastChat(myName, text);
+  } else if (guestDc && guestDc.readyState === "open") {
+    guestDc.send(JSON.stringify({ type: "chat", sender: myName, text }));
+  } else {
+    appendChat(myName, text);
+  }
+}
+
+function sendQuickChat(msg) {
+  document.getElementById("chatInput").value = msg;
+  sendChat();
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+</script>
+</body>
+</html>
